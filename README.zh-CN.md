@@ -118,7 +118,7 @@ tailscale serve --bg --https=9443 8789
 
 **同一执行上下文内**的连续调用保留电脑操作 control turn，成功返回不会立即清理。面对 ChatGPT 式短连接，后台仅在客户端提供稳定对话标识时，才按“已认证身份 + 不透明对话标识”关联状态；对话标识不是认证凭据。普通客户端仍使用连接级状态。没有关联标识的新连接可能得到全新的 REPL。
 
-对于每次调用都可能重新连接的定时或后台任务，遵循 LCU 的首次调用规则；后续 `js` 调用不要依赖此前声明的 JavaScript 变量，应重新获取目标应用、观察最新界面，并尽可能在本次调用中完成相关操作。前一次操作结果不确定时，必须先观察再决定是否重试，避免重复产生副作用。参见[变量丢失排查](docs/troubleshooting.md#too-many-contexts-or-lost-bindings)。
+对于每次调用都可能重新连接的定时或后台任务，遵循 LCU 的首次调用规则；后续 `js` 调用不要依赖此前声明的 JavaScript 变量，应重新获取目标应用、观察最新界面，并尽可能在本次调用中完成相关操作。`js` 以顶层 REPL 语句执行（使用 `nodeRepl.write(...)` 与 `await nodeRepl.emitImage(...)` 返回输出与截图，不要写顶层 `return`、CommonJS `require` 或直写 `/tmp` 临时文件）。前一次操作结果不确定时，必须先观察再决定是否重试，避免重复产生副作用。参见[变量丢失排查](docs/troubleshooting.md#too-many-contexts-or-lost-bindings)与[常见 REPL 报错排查](docs/troubleshooting.md#common-javascript-repl-errors)。
 
 工具发现不占执行 Runtime。空闲执行上下文有数量限制并会回收，正在执行的动作不会被驱逐。取消、重置和退出会先清理，再放行队列中的后续操作。超时或丢失响应不代表动作没有发生，重试前先观察桌面。
 

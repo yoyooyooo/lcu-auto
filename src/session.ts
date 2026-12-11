@@ -265,31 +265,41 @@ export type Execution = Awaited<ReturnType<typeof createExecution>>;
 export type Surface = ReturnType<typeof publicSurface>;
 export type ToolCall = Execution["call"];
 
+export function composeInstructions(upstreamInstructions: string): string {
+  const trimmed = upstreamInstructions.replace(/[\r\n]+$/, "");
+  const separator = trimmed.length === 0 || /\s$/.test(trimmed) ? "" : " ";
+  return (
+    trimmed +
+    separator +
+    "LCU Auto: " +
+    [
+      "js evaluates top-level statements (never use top-level return or CommonJS require; emit values via nodeRepl.write(value) and images via await nodeRepl.emitImage(image) instead of writing /tmp files).",
+      "If an error mentions get_app_state, use await app.getAXState() or await cua.getApp(...) inside js; there is no separate get_app_state MCP tool or getState() method.",
+      "Use only APIs and key names returned by upstream cua documentation, and pass an exact application path to cua.getApp(...) if multiple bundles share an identifier.",
+      "Native-app consent is handled locally.",
+      "JavaScript REPL bindings and the Computer Use control turn persist only within the same logical execution context.",
+      "With a stable X-OpenAI-Session header or openai/session metadata, short-lived HTTP clients can share a context under the same authenticated principal.",
+      "Without a stable correlation identifier, each new MCP transport may use a fresh runtime; scheduled or background ChatGPT tasks may have this behavior.",
+      "Do not assume JavaScript variables, app bindings or accessibility element indices survive separate js tool calls in that mode.",
+      "Follow upstream LCU's first-call setup instructions; when continuing without confirmed context reuse, reacquire the target using cua.getApp(...) and observe its current UI state before acting within that js call.",
+      "Batch related actions and verification into one js call when safe; if a previous action's outcome is uncertain, observe the real desktop and do not blindly replay side effects.",
+      "Successful calls do not end a retained control turn, but a later call might use a different context.",
+      "Cancellation ends the control turn.",
+      "js_reset closes and replaces this context's LCU runtime without replaying previous actions; bindings are lost and the target must be observed again before input.",
+      "Reconnecting alone does not repair a broken logical context.",
+      "OS permission grants remain local and cannot be repaired by MCP reset.",
+      "Contexts expire after inactivity and are lost on service restart.",
+    ].join(" ")
+  );
+}
+
 /** Transport/protocol instances contain no desktop state. They may be short lived. */
 export function createMcpServer(surface: Surface, call: ToolCall, audit: Audit = stderrAudit) {
   const server = new Server(
     { name: "lcu-auto", version: VERSION },
     {
       capabilities: { tools: {} },
-      instructions:
-        surface.instructions +
-        "\nLCU Auto: " +
-        [
-          "Native-app consent is handled locally.",
-          "JavaScript REPL bindings and the Computer Use control turn persist only within the same logical execution context.",
-          "With a stable X-OpenAI-Session header or openai/session metadata, short-lived HTTP clients can share a context under the same authenticated principal.",
-          "Without a stable correlation identifier, each new MCP transport may use a fresh runtime; scheduled or background ChatGPT tasks may have this behavior.",
-          "Do not assume JavaScript variables, app bindings or accessibility element indices survive separate js tool calls in that mode.",
-          "Follow upstream LCU's first-call setup instructions; when continuing without confirmed context reuse, reacquire the target using cua.getApp(...) and observe its current UI state before acting within that js call.",
-          "Batch related actions and verification into one js call when safe; if a previous action's outcome is uncertain, observe the real desktop and do not blindly replay side effects.",
-          "Successful calls do not end a retained control turn, but a later call might use a different context.",
-          "Cancellation ends the control turn.",
-          "js_reset closes and replaces this context's LCU runtime without replaying previous actions; bindings are lost and the target must be observed again before input.",
-          "Reconnecting alone does not repair a broken logical context.",
-          "OS permission grants remain local and cannot be repaired by MCP reset.",
-          "Contexts expire after inactivity and are lost on service restart.",
-          "If an error mentions get_app_state, use app.getAXState() or cua.getApp(...) inside js; there is no separate get_app_state MCP tool.",
-        ].join(" "),
+      instructions: composeInstructions(surface.instructions),
     },
   );
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: surface.tools }));

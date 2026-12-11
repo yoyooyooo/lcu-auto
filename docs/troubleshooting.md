@@ -12,6 +12,15 @@ Observe the target through the documented `cua.getApp(...)` or `app.getAXState()
 
 A normal successful call within the _same execution context_ should not invalidate the next call's app binding. However, a new MCP transport with no stable conversation identifier gets its own runtime. If `finder is not defined` (or another lost JavaScript variable) appears in a scheduled/background task, first distinguish a new context from a broken upstream Runtime; do not assume the previous binding exists. Follow upstream first-call setup, then reacquire the app in each subsequent `js` call, observe the current UI and batch related actions when safe. If the last action might have happened, observe before retrying. Report the client type and sanitized lifecycle metadata if bindings vanish **within a confirmed reused context**. Do not attach private window text or screenshots to a public issue.
 
+## Common JavaScript REPL errors
+
+Upstream `cua_repl` evaluates `js` snippets as top-level REPL statements inside a sandboxed runtime so lexical bindings can persist across calls in the same context. LCU Auto forwards upstream syntax and runtime errors unchanged:
+
+- `Illegal return statement`: do not write top-level `return`; emit text or structured values with `nodeRepl.write(value)`.
+- `require is not defined` or `EPERM` when opening `/tmp/...`: CommonJS `require` and arbitrary `/tmp` file writes are unavailable inside the REPL sandbox. Emit captured images with `await nodeRepl.emitImage(image)` instead of saving temporary screenshot files.
+- `keyNotFound(...)` or missing methods such as `app.getState` / `cua.listBrowsers`: use only the exact key names and surface methods documented by the `await cua.getState()` or `await cua.getApp(...)` tool output; re-read state with `await app.getAXState()`.
+- `Ambiguous app identifier`: when multiple bundles share a `CFBundleIdentifier` (for example, an installed app alongside a mounted installer volume), pass the exact application bundle path such as `/Applications/Example.app` to `cua.getApp(...)`.
+
 ## Upstream denies the current browser URL
 
 An error such as `Computer Use is not allowed on the current browser URL` is an upstream desktop-policy refusal. LCU Auto forwards the upstream tool result; it does not maintain a URL denylist for native browser control. Follow any instruction in that result to stop operating the target.
