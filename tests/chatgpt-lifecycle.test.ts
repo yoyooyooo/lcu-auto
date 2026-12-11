@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { afterAll, expect, test } from "bun:test";
+import { mkdir, mkdtemp, readFile, rm, rmdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -12,9 +12,15 @@ import { authenticator, decodeAccessConfig, AuthUnavailableError } from "../src/
 
 const token = "test-only-token-with-at-least-thirty-two-characters";
 const silent = () => {};
+const scratchDirs: string[] = [];
+afterAll(async () => {
+  await Promise.allSettled(scratchDirs.map((dir) => rm(dir, { recursive: true, force: true })));
+  await rmdir(".runs").catch(() => {});
+});
 async function setup(options: { limit?: number; idleMs?: number } = {}) {
   await mkdir(".runs", { recursive: true });
   const dir = await mkdtemp(resolve(".runs/chatgpt-contract-"));
+  scratchDirs.push(dir);
   const trace = resolve(dir, "trace.jsonl");
   const realFactory = await upstreamFactory(
     { prefix: defaultPrefix, scope: "always", origins: [], chrome: false },

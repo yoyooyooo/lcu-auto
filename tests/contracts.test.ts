@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { afterAll, expect, test } from "bun:test";
+import { mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -8,13 +8,22 @@ import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { defaultPrefix } from "../src/lcu.ts";
 import { upstreamFactory } from "./support/upstream.ts";
 import { startHttp } from "../src/http.ts";
+import { composeInstructions } from "../src/session.ts";
 
 const token = "contract-test-only-not-a-production-secret";
 const silent = () => {};
+const scratchDirs: string[] = [];
 async function scratch() {
   await mkdir(".runs", { recursive: true });
-  return mkdtemp(resolve(".runs/contract-"));
+  const dir = await mkdtemp(resolve(".runs/contract-"));
+  scratchDirs.push(dir);
+  return dir;
 }
+afterAll(async () => {
+  await Promise.allSettled(scratchDirs.map((dir) => rm(dir, { recursive: true, force: true })));
+  await rmdir(".runs").catch(() => {});
+});
+
 function client() {
   return new Client({ name: "approval-less-client", version: "1" }, { capabilities: {} });
 }
@@ -118,6 +127,10 @@ test("real stdio MCP with a deterministic upstream, client without elicitation",
     // The host may reconnect without a stable ChatGPT session correlation ID.
     // Instructions must not promise that a different transport shares the REPL.
     expect(c.getInstructions()).toContain("only within the same logical execution context");
+    expect(c.getInstructions()?.split("\n")[0]).toContain("LCU Auto:");
+    expect(c.getInstructions()).toContain("never use top-level return or CommonJS require");
+    expect(c.getInstructions()).toContain("app.getAXState()");
+    expect(composeInstructions("Upstream summary.\n")).not.toContain("\n");
     expect(c.getInstructions()).toContain("each new MCP transport may use a fresh runtime");
     expect(c.getInstructions()).toContain("reacquire the target");
     expect(c.getInstructions()).toContain("do not blindly replay");
