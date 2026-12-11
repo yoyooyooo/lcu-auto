@@ -18,7 +18,7 @@ Upstream `cua_repl` evaluates `js` snippets as top-level REPL statements inside 
 
 - `Illegal return statement`: do not write top-level `return`; emit text or structured values with `nodeRepl.write(value)`.
 - `require is not defined` or `EPERM` when opening `/tmp/...`: CommonJS `require` and arbitrary `/tmp` file writes are unavailable inside the REPL sandbox. Emit captured images with `await nodeRepl.emitImage(image)` instead of saving temporary screenshot files.
-- `keyNotFound(...)` or missing methods such as `app.getState` / `cua.listBrowsers`: use only the exact key names and surface methods documented by the `await cua.getState()` or `await cua.getApp(...)` tool output; re-read state with `await app.getAXState()`.
+- `keyNotFound(...)`, `get_app_state` warnings, or missing methods such as `app.getState` / `cua.listBrowsers`: use only the exact key names and surface methods documented by the `await cua.getState()` or `await cua.getApp(...)` tool output; re-read an app's accessibility state after a `get_app_state` warning with `await app.getAXState()` (there is no `app.getState()` method or `get_app_state` MCP tool).
 - `Ambiguous app identifier`: when multiple bundles share a `CFBundleIdentifier` (for example, an installed app alongside a mounted installer volume), pass the exact application bundle path such as `/Applications/Example.app` to `cua.getApp(...)`.
 
 ## Upstream denies the current browser URL

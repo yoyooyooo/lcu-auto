@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, rmdir } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -13,13 +14,12 @@ import { authenticator, decodeAccessConfig, AuthUnavailableError } from "../src/
 const token = "test-only-token-with-at-least-thirty-two-characters";
 const silent = () => {};
 const scratchDirs: string[] = [];
+const rmOptions = { recursive: true, force: true, maxRetries: 10, retryDelay: 50 } as const;
 afterAll(async () => {
-  await Promise.allSettled(scratchDirs.map((dir) => rm(dir, { recursive: true, force: true })));
-  await rmdir(".runs").catch(() => {});
+  await Promise.all(scratchDirs.map((dir) => rm(dir, rmOptions)));
 });
 async function setup(options: { limit?: number; idleMs?: number } = {}) {
-  await mkdir(".runs", { recursive: true });
-  const dir = await mkdtemp(resolve(".runs/chatgpt-contract-"));
+  const dir = await mkdtemp(join(tmpdir(), "lcu-auto-chatgpt-"));
   scratchDirs.push(dir);
   const trace = resolve(dir, "trace.jsonl");
   const realFactory = await upstreamFactory(

@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -13,15 +14,14 @@ import { composeInstructions } from "../src/session.ts";
 const token = "contract-test-only-not-a-production-secret";
 const silent = () => {};
 const scratchDirs: string[] = [];
+const rmOptions = { recursive: true, force: true, maxRetries: 10, retryDelay: 50 } as const;
 async function scratch() {
-  await mkdir(".runs", { recursive: true });
-  const dir = await mkdtemp(resolve(".runs/contract-"));
+  const dir = await mkdtemp(join(tmpdir(), "lcu-auto-contracts-"));
   scratchDirs.push(dir);
   return dir;
 }
 afterAll(async () => {
-  await Promise.allSettled(scratchDirs.map((dir) => rm(dir, { recursive: true, force: true })));
-  await rmdir(".runs").catch(() => {});
+  await Promise.all(scratchDirs.map((dir) => rm(dir, rmOptions)));
 });
 
 function client() {
@@ -128,9 +128,15 @@ test("real stdio MCP with a deterministic upstream, client without elicitation",
     // Instructions must not promise that a different transport shares the REPL.
     expect(c.getInstructions()).toContain("only within the same logical execution context");
     expect(c.getInstructions()?.split("\n")[0]).toContain("LCU Auto:");
-    expect(c.getInstructions()).toContain("never use top-level return or CommonJS require");
+    expect(c.getInstructions()?.slice(0, 300)).toContain(
+      "No top-level return, require, or /tmp writes",
+    );
+    expect(c.getInstructions()?.slice(0, 300)).toContain("app.getAXState() (never app.getState)");
+    expect(c.getInstructions()?.slice(0, 300)).toContain("bundle ID conflict");
     expect(c.getInstructions()).toContain("app.getAXState()");
-    expect(composeInstructions("Upstream summary.\n")).not.toContain("\n");
+    expect(composeInstructions("Line 1.\nLine 2.\t\n")).not.toContain("\n");
+    expect(composeInstructions("Line 1.\nLine 2.\t\n")).not.toContain("\t");
+    expect(composeInstructions("   \n")).toStartWith("LCU Auto:");
     expect(c.getInstructions()).toContain("each new MCP transport may use a fresh runtime");
     expect(c.getInstructions()).toContain("reacquire the target");
     expect(c.getInstructions()).toContain("do not blindly replay");

@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { normalizeArgs } from "../src/commands.ts";
 import { VERSION } from "../src/version.ts";
 
+const rmOptions = { recursive: true, force: true, maxRetries: 10, retryDelay: 50 } as const;
 function run(args: string[], configDir: string) {
   return spawnSync(process.execPath, [resolve("src/cli.ts"), ...args], {
     encoding: "utf8",
@@ -37,7 +38,7 @@ test("help, version and paths work in an isolated configuration with no LCU inst
     // This case launches eight isolated processes; a cold host's aggregate time
     // is not the latency of one CLI invocation. Each spawn remains bounded above.
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, rmOptions);
   }
 }, 60_000);
 test("token creation is private, does not expose its value and refuses overwrite", () => {
@@ -53,7 +54,7 @@ test("token creation is private, does not expose its value and refuses overwrite
     expect(run(["token"], directory).status).not.toBe(0);
     expect(readFileSync(file, "utf8")).toBe(secret);
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, rmOptions);
   }
 }, 30_000);
 test("legacy entrypoints map to explicit MCP or serve commands", () => {
@@ -73,6 +74,6 @@ test("service dry-run does not require destructive flags or create a definition"
     const doctor = run(["doctor"], directory);
     expect(doctor.stderr).not.toContain("Missing required flag");
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, rmOptions);
   }
 }, 30_000);
