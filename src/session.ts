@@ -266,16 +266,18 @@ export type Surface = ReturnType<typeof publicSurface>;
 export type ToolCall = Execution["call"];
 
 export function composeInstructions(upstreamInstructions: string): string {
-  const trimmed = upstreamInstructions.replace(/[\r\n]+$/, "");
-  const separator = trimmed.length === 0 || /\s$/.test(trimmed) ? "" : " ";
+  const normalized = upstreamInstructions
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/ {2,}/g, " ")
+    .trim();
+  const separator = normalized.length === 0 ? "" : " ";
   return (
-    trimmed +
+    normalized +
     separator +
     "LCU Auto: " +
     [
-      "js evaluates top-level statements (never use top-level return or CommonJS require; emit values via nodeRepl.write(value) and images via await nodeRepl.emitImage(image) instead of writing /tmp files).",
-      "If an error mentions get_app_state, use await app.getAXState() or await cua.getApp(...) inside js; there is no separate get_app_state MCP tool or getState() method.",
-      "Use only APIs and key names returned by upstream cua documentation, and pass an exact application path to cua.getApp(...) if multiple bundles share an identifier.",
+      "No top-level return, require, or /tmp writes in js; use nodeRepl.write(v) and await nodeRepl.emitImage(img). For get_app_state use await app.getAXState() (never app.getState); pass /Applications/App.app on bundle ID conflict.",
+      "Use only APIs and key names returned by upstream cua documentation; there is no separate get_app_state MCP tool or app.getState() method.",
       "Native-app consent is handled locally.",
       "JavaScript REPL bindings and the Computer Use control turn persist only within the same logical execution context.",
       "With a stable X-OpenAI-Session header or openai/session metadata, short-lived HTTP clients can share a context under the same authenticated principal.",
